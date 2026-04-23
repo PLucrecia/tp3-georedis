@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Api TUrismo</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 40px; line-height: 1.6; background-color: #f0f2f5; color: #333; }
+        .seccion { background: white; padding: 25px; border-radius: 12px; margin-bottom: 25px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        h1 { color: #1a73e8; text-align: center; }
+        h3 { border-bottom: 2px solid #e8f0fe; padding-bottom: 10px; margin-top: 0; }
+        .grid-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px; }
+        input, select { padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 14px; width: 100%; box-sizing: border-box; }
+        button { width: 100%; padding: 12px; background: #1a73e8; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 16px; transition: background 0.3s; }
+        button:hover { background: #1557b0; }
+        #resultados { margin-top: 20px; background: #f8f9fa; border-radius: 8px; padding: 10px; min-height: 50px; }
+        ul { list-style: none; padding: 0; }
+        li { background: white; margin: 5px 0; padding: 10px; border-radius: 4px; border-left: 5px solid #1a73e8; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    </style>
+</head>
+<body>
+    <h1>Turismo</h1>
+
+    <div class="seccion">
+        <h3>Registrar Nuevo Punto de Interés</h3>
+        <div class="grid-inputs">
+            <input type="text" id="nombre_add" placeholder="Nombre del lugar">
+            <select id="categoria_add">
+                <option value="cervecerias">Cervecerías artesanales</option>
+                <option value="universidades">Universidades</option>
+                <option value="farmacias">Farmacias</option>
+                <option value="emergencias">Centro de atención de emergencias</option>
+                <option value="supermercados">Supermercados</option>
+            </select>
+            <input type="number" step="any" id="latitud_add" placeholder="Latitud (ej: -32.481)">
+            <input type="number" step="any" id="longitud_add" placeholder="Longitud (ej: -58.232)">
+        </div>
+        <button onclick="guardarLugar()">Guardar en Redis</button>
+    </div>
+
+    <div class="seccion">
+        <h3>Buscador de Puntos Cercanos en un Radio de 5km</h3>
+        <div class="grid-inputs">
+            <input type="number" step="any" id="user_latitud" placeholder="Tu Latitud actual">
+            <input type="number" step="any" id="user_longitud" placeholder="Tu Longitud actual">
+        </div>
+        <div style="margin-bottom: 15px;">
+            <select id="categoria_search">
+                <option value="cervecerias">Buscar Cervecerías</option>
+                <option value="universidades">Buscar Universidades</option>
+                <option value="farmacias">Buscar Farmacias</option>
+                <option value="emergencias">Buscar Emergencias</option>
+                <option value="supermercados">Buscar Supermercados</option>
+            </select>
+        </div>
+        <button onclick="buscarCercanos()">Buscar Lugares Cercanos</button>
+        <div id="resultados">Aquí aparecerán los resultados...</div>
+    </div>
+
+    <script>
+        const API_URL = "http://localhost:3000";
+
+        // Función para agregar lugar
+        async function guardarLugar() {
+            const nombre = document.getElementById('nombre_add').value;
+            const latitud = document.getElementById('latitud_add').value;
+            const longitud = document.getElementById('longitud_add').value;
+            const categoria = document.getElementById('categoria_add').value;
+
+            if (!nombre || !latitud || !longitud) return alert("Por favor, completa todos los campos");
+
+            try {
+                const res = await fetch(`${API_URL}/lugares`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ nombre, latitud, longitud, categoria })
+                });
+                if (res.ok) {
+                    alert("✅ Lugar registrado correctamente");
+                    document.getElementById('nombre_add').value = "";
+                    document.getElementById('latitud_add').value = "";
+                    document.getElementById('longitud_add').value = "";
+                }
+            } catch (err) {
+                alert("Error de conexión con la API");
+            }
+        }
+
+        // Función para buscar lugares cercanos
+        async function buscarCercanos() {
+            const latitud = document.getElementById('user_latitud').value;
+            const longitud = document.getElementById('user_longitud').value;
+            const categoria = document.getElementById('categoria_search').value;
+            const divResultados = document.getElementById('resultados');
+
+            if (!latitud || !longitud) return alert("Debes ingresar tu ubicación para buscar");
+
+            divResultados.innerHTML = "Buscando...";
+
+            try {
+                const url = `${API_URL}/lugares/cercanos?latitud=${latitud}&longitud=${longitud}&categoria=${categoria}`;
+                
+                const res = await fetch(url);
+                const data = await res.json();
+                
+                if (data.puntos_encontrados && data.puntos_encontrados.length > 0) {
+                    let html = `<strong>Se encontraron ${data.puntos_encontrados.length} lugares:</strong><ul>`;
+                    data.puntos_encontrados.forEach(p => {
+                        html += `<li>📍 ${p.nombre} - <strong>A ${p.distancia} de distancia</strong></li>`;
+                    });
+                    html += "</ul>";
+                    divResultados.innerHTML = html;
+                } else {
+                    divResultados.innerHTML = "No se encontraron lugares en un radio de 5km.";
+                }
+            } catch (err) {
+                divResultados.innerHTML = "Error al conectar con el servidor.";
+            }
+        }
+    </script>
+</body>
+</html>
